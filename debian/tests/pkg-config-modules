@@ -1,0 +1,35 @@
+#!/bin/sh
+# Every pkg-config module shipped in libgstreamer-plugins-bad1.0-dev
+# must resolve with only that package installed: anything it lists in
+# Requires or Requires.private has to be pulled in by its Depends.
+
+set -eu
+
+if [ -n "${DEB_HOST_GNU_TYPE:-}" ]; then
+    CROSS_COMPILE="$DEB_HOST_GNU_TYPE-"
+else
+    CROSS_COMPILE=
+fi
+
+modules=$(dpkg -L libgstreamer-plugins-bad1.0-dev |
+          sed -n 's|^.*/pkgconfig/\(.*\)\.pc$|\1|p' | sort)
+
+if [ -z "$modules" ]; then
+    echo "no .pc files found in libgstreamer-plugins-bad1.0-dev" >&2
+    exit 1
+fi
+
+failed=
+for module in $modules; do
+    if "${CROSS_COMPILE}pkgconf" --print-errors --cflags --libs "$module" >/dev/null; then
+        echo "ok: $module"
+    else
+        echo "FAIL: $module"
+        failed="$failed $module"
+    fi
+done
+
+if [ -n "$failed" ]; then
+    echo "unresolvable pkg-config modules:$failed" >&2
+    exit 1
+fi

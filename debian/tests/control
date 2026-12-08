@@ -12,6 +12,11 @@ Depends: build-essential,
          libgstreamer-plugins-bad1.0-dev,
 Restrictions: superficial, allow-stderr
 
+Tests: pkg-config-modules
+Depends: libgstreamer-plugins-bad1.0-dev,
+         pkgconf,
+Restrictions: superficial
+
 Tests: gir1.2-gst-plugins-bad-1.0
 Depends: gir1.2-gst-plugins-bad-1.0,
          python3-gi,
