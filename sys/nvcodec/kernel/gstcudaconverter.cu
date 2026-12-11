@@ -1366,7 +1366,7 @@ GstCudaConverterMain (cudaTextureObject_t tex0, cudaTextureObject_t tex1,
   int x_pos = blockIdx.x * blockDim.x + threadIdx.x + off_x;
   int y_pos = blockIdx.y * blockDim.y + threadIdx.y + off_y;
   float4 sample;
-  if (x_pos >= const_buf.width || y_pos >= const_buf.height ||
+  if (x_pos < 0 || y_pos < 0 || x_pos >= const_buf.width || y_pos >= const_buf.height ||
       const_buf.view_width <= 0 || const_buf.view_height <= 0)
     return;
   if (x_pos < const_buf.left || x_pos >= const_buf.right ||
@@ -1399,7 +1399,7 @@ GstCudaConverterMain (cudaTextureObject_t tex0, cudaTextureObject_t tex1,
   sample.w = sample.w * const_buf.alpha;
   if (!const_buf.do_blend) {
     g_output.Write (dst0, dst1, dst2, dst3, sample, x_pos, y_pos, stride0, stride1);
-  } else {
+  } else if (sample.w > 0.0f) {
     g_output.Blend (dst0, dst1, dst2, dst3, sample, x_pos, y_pos, stride0, stride1);
   }
 }
@@ -2754,7 +2754,7 @@ static const char GstCudaConverterMain_str[] =
 "  int x_pos = blockIdx.x * blockDim.x + threadIdx.x + off_x;\n"
 "  int y_pos = blockIdx.y * blockDim.y + threadIdx.y + off_y;\n"
 "  float4 sample;\n"
-"  if (x_pos >= const_buf.width || y_pos >= const_buf.height ||\n"
+"  if (x_pos < 0 || y_pos < 0 || x_pos >= const_buf.width || y_pos >= const_buf.height ||\n"
 "      const_buf.view_width <= 0 || const_buf.view_height <= 0)\n"
 "    return;\n"
 "  if (x_pos < const_buf.left || x_pos >= const_buf.right ||\n"
@@ -2787,7 +2787,7 @@ static const char GstCudaConverterMain_str[] =
 "  sample.w = sample.w * const_buf.alpha;\n"
 "  if (!const_buf.do_blend) {\n"
 "    g_output.Write (dst0, dst1, dst2, dst3, sample, x_pos, y_pos, stride0, stride1);\n"
-"  } else {\n"
+"  } else if (sample.w > 0.0f) {\n"
 "    g_output.Blend (dst0, dst1, dst2, dst3, sample, x_pos, y_pos, stride0, stride1);\n"
 "  }\n"
 "}\n"

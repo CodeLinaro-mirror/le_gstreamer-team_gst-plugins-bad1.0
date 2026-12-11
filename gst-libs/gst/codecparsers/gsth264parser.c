@@ -1588,7 +1588,13 @@ gst_h264_parser_identify_nalu (GstH264NalParser * nalparser,
     off2--;
 
   nalu->size = off2;
-  if (nalu->size < 2)
+  /* Other than the end of sequence and end of stream NAL units, which were
+   * handled above and consist only of their header, a NAL unit must contain
+   * at least one byte of payload after its header. That header is four bytes
+   * long for prefix and slice extension NAL units and one byte for all
+   * others. Callers compute the payload size as nalu->size -
+   * nalu->header_bytes, and that would underflow for a shorter NAL unit. */
+  if (nalu->size <= nalu->header_bytes)
     return GST_H264_PARSER_BROKEN_DATA;
 
   GST_DEBUG ("Complete nal found. Off: %d, Size: %d", nalu->offset, nalu->size);
@@ -2350,10 +2356,33 @@ gst_h264_parse_pps (GstH264NalParser * nalparser, GstH264NalUnit * nalu,
     } else if (pps->slice_group_map_type == 6) {
       gint bits;
       gint i;
+      guint64 pic_size_in_map_units;
 
-      READ_UE (&nr, pps->pic_size_in_map_units_minus1);
+      /* 7.4.2.2: pic_size_in_map_units_minus1 shall be equal to
+       * PicSizeInMapUnits - 1. Bound it by the SPS picture size so a crafted
+       * PPS can not request a ~4 GiB slice_group_id allocation. Compute in
+       * 64 bits since the SPS fields are unbounded ue(v) values. */
+      pic_size_in_map_units = (guint64) (sps->pic_width_in_mbs_minus1 + 1) *
+          (guint64) (sps->pic_height_in_map_units_minus1 + 1);
+      if (pic_size_in_map_units == 0 || pic_size_in_map_units > G_MAXINT32) {
+        GST_WARNING ("invalid PicSizeInMapUnits %" G_GUINT64_FORMAT,
+            pic_size_in_map_units);
+        goto error;
+      }
+      READ_UE_MAX (&nr, pps->pic_size_in_map_units_minus1,
+          (guint32) (pic_size_in_map_units - 1));
       /* 7.4.2.2 7-23 slice_group_id */
       bits = gst_util_ceil_log2 (pps->num_slice_groups_minus1 + 1);
+
+      /* The SPS is attacker controlled as well, so also make sure the NAL
+       * actually carries enough bits for every slice_group_id entry before
+       * allocating. bits is >= 1 here since num_slice_groups_minus1 > 0. */
+      if ((guint64) (pps->pic_size_in_map_units_minus1 + 1) * bits >
+          nal_reader_get_remaining (&nr)) {
+        GST_WARNING ("not enough data for %u slice_group_id entries",
+            pps->pic_size_in_map_units_minus1 + 1);
+        goto error;
+      }
 
       pps->slice_group_id =
           g_new (guint8, pps->pic_size_in_map_units_minus1 + 1);
@@ -2757,8 +2786,19 @@ gst_h264_sei_clear (GstH264SEIMessage * sei)
  * Parses @nalu containing one or more Supplementary Enhancement Information messages,
  * and allocates and fills the @messages array.
  *
+ * The number of messages is capped at an internal limit well above any
+ * real-world stream: parsing stops with #GST_H264_PARSER_ERROR past it, and
+ * @messages holds the messages parsed so far.
+ *
  * Returns: a #GstH264ParserResult
  */
+/* The spec puts no bound on the number of SEI messages in a NAL unit, and
+ * every message stored costs sizeof (GstH264SEIMessage) of array, so an
+ * uncapped loop lets a crafted NAL unit allocate memory without bound.
+ * Real streams hold single-digit counts; the cap matches the one used by
+ * the h265 and h266 parsers. */
+#define GST_H264_MAX_SEI_MESSAGES 1024
+
 GstH264ParserResult
 gst_h264_parser_parse_sei (GstH264NalParser * nalparser, GstH264NalUnit * nalu,
     GArray ** messages)
@@ -2774,6 +2814,11 @@ gst_h264_parser_parse_sei (GstH264NalParser * nalparser, GstH264NalUnit * nalu,
   g_array_set_clear_func (*messages, (GDestroyNotify) gst_h264_sei_clear);
 
   do {
+    if ((*messages)->len == GST_H264_MAX_SEI_MESSAGES) {
+      GST_WARNING ("More than %u SEI messages in NAL unit, not parsing "
+          "the rest", GST_H264_MAX_SEI_MESSAGES);
+      return GST_H264_PARSER_ERROR;
+    }
     res = gst_h264_parser_parse_sei_message (nalparser, &nr, &sei);
     if (res == GST_H264_PARSER_OK)
       g_array_append_val (*messages, sei);

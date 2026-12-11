@@ -3707,14 +3707,11 @@ mxf_metadata_dm_segment_handle_tag (MXFMetadataBase * metadata,
       tag_data += 8;
       tag_size -= 8;
 
-      if (len < tag_size / 4)
+      if (tag_size / 4 < len)
         goto error;
 
       self->n_track_ids = len;
       self->track_ids = g_new0 (guint32, len);
-
-      tag_data += 8;
-      tag_size -= 8;
 
       for (i = 0; i < len; i++) {
         self->track_ids[i] = GST_READ_UINT32_BE (tag_data);
@@ -5730,7 +5727,7 @@ mxf_metadata_rgba_picture_essence_descriptor_handle_tag (MXFMetadataBase *
         goto error;
 
       i = 0;
-      while (tag_data[i] != 0 && tag_data[i + 1] != 0 && i + 2 <= tag_size)
+      while (i + 2 <= tag_size && tag_data[i] != 0 && tag_data[i + 1] != 0)
         i += 2;
       len = i / 2;
 

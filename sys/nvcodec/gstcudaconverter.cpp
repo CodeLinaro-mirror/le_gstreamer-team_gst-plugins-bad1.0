@@ -889,6 +889,9 @@ gst_cuda_converter_dispose (GObject * object)
   auto stream = gst_cuda_stream_get_handle (priv->stream);
 
   if (self->context && gst_cuda_context_push (self->context)) {
+    if (stream)
+      CuStreamSynchronize (stream);
+
     if (priv->unpack_module) {
       CuModuleUnload (priv->unpack_module);
       priv->unpack_module = nullptr;
@@ -898,6 +901,8 @@ gst_cuda_converter_dispose (GObject * object)
       CuModuleUnload (priv->main_module);
       priv->main_module = nullptr;
     }
+
+    gst_cuda_context_pop (nullptr);
   }
 
   if (priv->fallback_mem) {
@@ -905,8 +910,6 @@ gst_cuda_converter_dispose (GObject * object)
     priv->fallback_mem = nullptr;
   }
 
-  if (stream)
-    CuStreamSynchronize (stream);
   gst_clear_cuda_stream (&priv->stream);
   gst_clear_object (&self->context);
 
@@ -1552,21 +1555,23 @@ gst_cuda_converter_setup (GstCudaConverter * self)
         std::string (priv->texture_fmt->sample_func);
     std::string output_define = std::string ("-DOUTPUT=Output") + output_name;
     const gchar *opts[2] = { sampler_define.c_str (), output_define.c_str () };
-
-    std::lock_guard < std::mutex > lk (g_kernel_table_lock);
     std::string cubin_kernel_name =
         kernel_name + "_device_" + std::to_string (cuda_device);
-    auto cubin = g_cubin_table.find (cubin_kernel_name);
-    if (cubin == g_cubin_table.end ()) {
-      GST_DEBUG_OBJECT (self, "Building CUBIN");
-      program =
-          gst_cuda_nvrtc_compile_cubin_with_option (GstCudaConverterMain_str,
-          cuda_device, opts, 2);
-      if (program)
-        g_cubin_table[cubin_kernel_name] = program;
-    } else {
-      GST_DEBUG_OBJECT (self, "Found cached CUBIN");
-      program = cubin->second;
+
+    {
+      std::lock_guard < std::mutex > lk (g_kernel_table_lock);
+      auto cubin = g_cubin_table.find (cubin_kernel_name);
+      if (cubin == g_cubin_table.end ()) {
+        GST_DEBUG_OBJECT (self, "Building CUBIN");
+        program =
+            gst_cuda_nvrtc_compile_cubin_with_option (GstCudaConverterMain_str,
+            cuda_device, opts, 2);
+        if (program)
+          g_cubin_table[cubin_kernel_name] = program;
+      } else {
+        GST_DEBUG_OBJECT (self, "Found cached CUBIN");
+        program = cubin->second;
+      }
     }
 
     if (program) {
@@ -1580,6 +1585,7 @@ gst_cuda_converter_setup (GstCudaConverter * self)
     }
 
     if (!program) {
+      std::lock_guard < std::mutex > lk (g_kernel_table_lock);
       auto ptx = g_ptx_table.find (kernel_name);
       if (ptx == g_ptx_table.end ()) {
         GST_DEBUG_OBJECT (self, "Building PTX");
@@ -1636,20 +1642,22 @@ gst_cuda_converter_setup (GstCudaConverter * self)
     }
 
     if (!program) {
-      std::lock_guard < std::mutex > lk (g_kernel_table_lock);
       std::string cubin_kernel_name =
           unpack_module_name + "_device_" + std::to_string (cuda_device);
 
-      auto cubin = g_cubin_table.find (cubin_kernel_name);
-      if (cubin == g_cubin_table.end ()) {
-        GST_DEBUG_OBJECT (self, "Building CUBIN");
-        program = gst_cuda_nvrtc_compile_cubin (GstCudaConverterUnpack_str,
-            cuda_device);
-        if (program)
-          g_cubin_table[cubin_kernel_name] = program;
-      } else {
-        GST_DEBUG_OBJECT (self, "Found cached CUBIN");
-        program = cubin->second;
+      {
+        std::lock_guard < std::mutex > lk (g_kernel_table_lock);
+        auto cubin = g_cubin_table.find (cubin_kernel_name);
+        if (cubin == g_cubin_table.end ()) {
+          GST_DEBUG_OBJECT (self, "Building CUBIN");
+          program = gst_cuda_nvrtc_compile_cubin (GstCudaConverterUnpack_str,
+              cuda_device);
+          if (program)
+            g_cubin_table[cubin_kernel_name] = program;
+        } else {
+          GST_DEBUG_OBJECT (self, "Found cached CUBIN");
+          program = cubin->second;
+        }
       }
 
       if (program) {
@@ -1663,6 +1671,7 @@ gst_cuda_converter_setup (GstCudaConverter * self)
       }
 
       if (!program) {
+        std::lock_guard < std::mutex > lk (g_kernel_table_lock);
         auto ptx = g_ptx_table.find (unpack_module_name);
         if (ptx == g_ptx_table.end ()) {
           GST_DEBUG_OBJECT (self, "Building PTX");
@@ -1912,8 +1921,25 @@ gst_cuda_converter_convert_frame (GstCudaConverter * converter,
   g_assert (format);
 
   std::lock_guard < std::mutex > lk (priv->lock);
-  if (!priv->fill_border && (priv->dest_width <= 0 || priv->dest_height <= 0))
-    return TRUE;
+
+  width = GST_VIDEO_FRAME_WIDTH (dst_frame);
+  height = GST_VIDEO_FRAME_HEIGHT (dst_frame);
+
+  if (!priv->fill_border) {
+    gint x1 = MAX (priv->dest_x, 0);
+    gint y1 = MAX (priv->dest_y, 0);
+    gint64 x2 = MIN ((gint64) priv->dest_x + priv->dest_width, (gint64) width);
+    gint64 y2 =
+        MIN ((gint64) priv->dest_y + priv->dest_height, (gint64) height);
+
+    if (x2 <= x1 || y2 <= y1)
+      return TRUE;
+
+    off_x = x1;
+    off_y = y1;
+    width = (gint) (x2 - x1);
+    height = (gint) (y2 - y1);
+  }
 
   gpointer args[] = { &texture[0], &texture[1], &texture[2], &texture[3],
     &dst[0], &dst[1], &dst[2], &dst[3], &stride[0], &stride[1],
@@ -2022,21 +2048,6 @@ gst_cuda_converter_convert_frame (GstCudaConverter * converter,
               src_frame, stream, texture)) {
         goto out;
       }
-    }
-  }
-
-  width = GST_VIDEO_FRAME_WIDTH (dst_frame);
-  height = GST_VIDEO_FRAME_HEIGHT (dst_frame);
-
-  if (!priv->fill_border) {
-    if (priv->dest_width < width) {
-      off_x = priv->dest_x;
-      width = priv->dest_width;
-    }
-
-    if (priv->dest_height < height) {
-      off_y = priv->dest_y;
-      height = priv->dest_height;
     }
   }
 

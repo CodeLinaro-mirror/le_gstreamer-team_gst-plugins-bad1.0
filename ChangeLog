@@ -1,3 +1,1167 @@
+=== release 1.28.10 ===
+
+2026-12-10 20:36:20 +0000  Tim-Philipp Müller <tim@centricular.com>
+
+	* gst-plugins-bad.doap:
+	* meson.build:
+	  Release 1.28.10
+
+2026-11-10 10:12:37 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst/mpegtsdemux/mpegtsbase.c:
+	  tsdemux: Keep section header reference alive until last usage
+	  Fixes https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5351
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13439>
+
+2026-11-19 09:28:31 +0100  Edward Hervey <edward@centricular.com>
+
+	* gst-libs/gst/adaptivedemux/gstadaptivedemux.c:
+	* gst-libs/gst/uridownloader/gsturidownloader.c:
+	* gst-libs/gst/uridownloader/gsturidownloader.h:
+	* tests/check/elements/adaptive_demux_uri.c:
+	* tests/check/elements/dash_mpd.c:
+	* tests/check/meson.build:
+	  uridownloader, adaptivedemux: Restrict URI schemes from manifests
+	  Manifest references were only checked with gst_uri_is_valid(), so a
+	  remote manifest could reference file:// and read local files.
+	  Allow only http, https and data, plus file:// for local manifests, as
+	  already done for adaptivedemux2. GstUriDownloader rejects a URI before
+	  creating or re-using its source element, with file:// disabled unless
+	  gst_uri_downloader_set_allow_file_uris() is used; adaptivedemux sets it
+	  from the manifest URI and applies the same check to fragments.
+	  An allowlist is required: the demux instantiates any registered URI
+	  source, and several read local paths (e.g. multifile://).
+	  Behaviour change: other schemes, including custom transports and
+	  icy/icyx, are rejected; an unknown manifest URI fails closed.
+	  Fixes: https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5446
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13442>
+
+2026-12-09 10:10:14 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst/mxf/mxfdms1.c:
+	  mxf: check tag size before reading the shot track id batch header
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13448>
+
+2026-12-09 10:08:54 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst/mxf/mxfmetadata.c:
+	  mxf: fix out-of-bounds read when counting pixel layout entries
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13448>
+
+2026-12-09 10:07:11 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst/mxf/mxfmetadata.c:
+	  mxf: fix out-of-bounds read when parsing DM segment track ids
+	  Fixes: https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5386
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13448>
+
+2026-11-26 22:15:22 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst-libs/gst/codecparsers/gsth264parser.c:
+	  h264parser: Reject NAL units shorter than their header
+	  The trailing zero bytes in front of the next start code are not part
+	  of a NAL unit, so its final size can be smaller than the size of its
+	  header. Prefix and slice extension NAL units have a four byte header
+	  while all other types have a single byte one, and the only check was
+	  that two bytes are left. Callers compute the payload size as
+	  nalu->size - nalu->header_bytes and got a size close to G_MAXUINT32
+	  for such a NAL unit, making them read past the end of the buffer.
+	  Fixes https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5373
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13446>
+
+2026-11-17 16:19:28 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	  libde265dec: Do not wrap around when reading NAL sizes
+	  The length field was read into a signed int, so a length with the highest bit
+	  set became negative. The check against the end of the input could not catch
+	  that and the loop then walked backwards through the memory before the buffer.
+	  libde265 up to 1.1.1 also passed the negative length on to memcpy(), which
+	  crashed.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13440>
+
+2026-11-17 16:13:43 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	  libde265dec: Check all planes when rendering into them directly
+	  Only plane 0 was compared against the image size before handing the planes
+	  of an output buffer to libde265, so its writes could run past the end of the
+	  chroma planes.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13440>
+
+2026-11-17 16:12:31 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	  libde265dec: Check that decoded planes fit into the output frame
+	  The plane sizes are taken from the decoded image and were copied into the
+	  output frame without ever comparing them to its actual size.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13440>
+
+2026-11-17 17:05:44 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	* ext/libde265/meson.build:
+	  libde265dec: Do not decode videos that are not 8 bit 4:2:0
+	  Only 8 bit 4:2:0 output buffers are ever allocated. libde265 happily decodes
+	  streams with other chroma formats and bit depths, and their planes overflow
+	  the output buffers.
+	  Require libde265 1.0 for de265_get_bits_per_pixel().
+	  Fixes https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5344
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13440>
+
+2026-10-26 16:49:31 -0400  Dominique Leroux <dominique.p.leroux@gmail.com>
+
+	* ext/dash/gstmpdparser.c:
+	* tests/check/elements/dash_mpd.c:
+	  mpdparser: Fix null string strdup crash
+	  The parent segment template can omit some optional attributes, in which case
+	  we end up calling xmlMemStrdup with a null string. On macOS 26.5 (at least),
+	  this is mapped to strdup and leads to a crash. Now avoiding the call when the
+	  input string is null.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13226>
+
+2026-12-06 18:03:42 +0100  Filip Boive <gitlab.7v3oz@simplelogin.com>
+
+	* gst-libs/gst/play/gstplay.c:
+	  play: Correct callback behavior to prevent duplicates
+	  The current implementation has GstPlay registering duplicate callbacks
+	  during preroll, which causes multiple video-dimensions messages for a
+	  single caps change. The fix keeps one callback when preroll reuses the
+	  same pad, removes the old callback when a subsequent preroll uses a
+	  different pad, and clears the connection at teardown.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13375>
+
+2026-10-30 13:55:11 +0100  Edward Hervey <edward@centricular.com>
+
+	* gst-libs/gst/codecparsers/nalutils.c:
+	* gst-libs/gst/codecparsers/nalutils.h:
+	* tests/check/libs/h266parser.c:
+	* tests/check/libs/nalutils.c:
+	  codecparsers: nalutils: Bound SEI payload size without rescanning the RBSP
+	  nal_reader_get_remaining_payload_bits() located the RBSP trailing bits by
+	  copying the reader and stepping eight bits at a time to the end of the
+	  buffer. The h264, h265 and h266 SEI parsers call it once per message to
+	  clamp the declared payload size, so a NAL unit holding many messages is
+	  parsed in quadratic time. A crafted 583 KB SEI NAL unit took nine minutes
+	  to parse.
+	  The trailing bits sit at the end of the buffer, so their position does not
+	  depend on how far the reader has advanced. Compute the RBSP size and the
+	  position of the last set bit once, cache both in the reader, and derive
+	  each bound from them. The count is the same one the scan produced,
+	  including the case where its byte grid stepped over the stop bit and it
+	  counted the trailing bits along with the payload.
+	  Add a unit test for the helper over the trailing-bit and emulation
+	  prevention cases, and one where the h266 parser reads a NAL unit holding
+	  1000 messages: 18 s before this change, 0.35 s after.
+	  Fixes: https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5512
+	  oss-fuzz: 5937524099579904 (issue 577667831)
+	  (cherry picked from commit ff2d967d79da80fac51137e68885e4cd80907e18)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13374>
+
+2026-12-07 10:51:42 +0100  Edward Hervey <edward@centricular.com>
+
+	* gst-libs/gst/codecparsers/gsth264parser.c:
+	* gst-libs/gst/codecparsers/gsth265parser.c:
+	* tests/check/libs/h264parser.c:
+	* tests/check/libs/h265parser.c:
+	  codecparsers: h264/h265: Cap the number of parsed SEI messages
+	  Same issue as the h266 parser: the spec puts no bound on the number of
+	  SEI messages in a NAL unit, and gst_h264_parser_parse_sei() /
+	  gst_h265_parser_parse_sei() store each one in an array of
+	  sizeof (GstH264SEIMessage) (528 B) / sizeof (GstH265SEIMessage) (280 B)
+	  elements, with no limit. A crafted NAL unit of 2-byte messages allocates
+	  ~264x / ~140x its size. Cap the count at the same 1024 messages as the
+	  h266 parser, returning an error past it and keeping the messages parsed
+	  so far.
+	  Relates to gstreamer/gstreamer#5516
+	  (cherry picked from commit 0ac0339134bbbac33d6b72da07755b2d276c4bff)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13362>
+
+2026-12-07 10:02:16 +0100  Edward Hervey <edward@centricular.com>
+
+	* gst-libs/gst/codecparsers/gsth266parser.c:
+	* tests/check/libs/h266parser.c:
+	  codecparsers: h266: Cap the number of parsed SEI messages
+	  The spec puts no bound on the number of SEI messages in a NAL unit, and
+	  gst_h266_parser_parse_sei() stores each one in an array of
+	  sizeof (GstH266SEIMessage) (56 KB) elements. A crafted NAL unit of
+	  2-byte messages thus allocates ~28 KB of array per byte of input, with
+	  no limit. Cap the count at 1024, above the largest conforming case (one
+	  du_info message per decoding unit, itself capped at
+	  GST_H266_MAX_DECODING_UNITS_IN_PIC_TIMING = 600), and return
+	  GST_H266_PARSER_ERROR past it, keeping the messages parsed so far.
+	  Also clear the scratch message when a message fails to parse halfway:
+	  the payload parsers return their errors without going through the error
+	  label, so heap data (registered user data payloads) already stored in the
+	  scratch message was leaked.
+	  Relates to gstreamer/gstreamer#5516
+	  (cherry picked from commit 1f8c49b41a6cff82f936cc576d5bdf1c84fa4bc3)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13362>
+
+2026-12-03 14:31:26 +0100  Vincent <vin.legrand11@gmail.com>
+
+	* ext/vulkan/base/gsth264encoder.c:
+	  vulkan: h264encoder: describe the colour in the VUI
+	  The SPS never carried a colour description: vulkanh264enc output had
+	  video_signal_type_present_flag=0, so players had to guess the range,
+	  primaries, transfer and matrix, where nvh264enc and vulkanh265enc write
+	  them. Fill video_full_range_flag, colour_primaries,
+	  transfer_characteristics and matrix_coefficients from the input
+	  colorimetry, as the H.265 encoder base class does.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13346>
+
+2026-12-03 14:30:47 +0100  Vincent <vin.legrand11@gmail.com>
+
+	* ext/vulkan/base/gsth264encoder.c:
+	  vulkan: h264encoder: don't truncate the VUI timing and sample aspect ratio
+	  gst_h264_encoder_sps_init() kept num_units_in_tick, time_scale,
+	  sar_width and sar_height in guint8 variables, so the SPS carried their
+	  low byte only: at 30000/1001 the VUI said num_units_in_tick=233 and
+	  time_scale=96 instead of 1001 and 60000, and an extended sample aspect
+	  ratio was truncated the same way. Use the widths of GstH264VUIParams.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13338>
+
+2026-12-03 17:50:31 +0100  Stéphane Cerveau <scerveau@igalia.com>
+
+	* ext/vulkan/vksink.c:
+	  vksink: fix queue leak after gst_vulkan_queue_run_context_query
+	  The query handed back a reference in queue, and nothing unreffed it.
+	  gst_vulkan_swapper_choose_queue() took its own reference when it used
+	  the queue, so the vksink's one was simply lost.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13329>
+
+2026-11-30 11:26:36 +0100  Vincent <vin.legrand11@gmail.com>
+
+	* gst-libs/gst/vulkan/gstvkencoder-private.c:
+	  vulkan: encoder: use 30/1 for rate control when the frame rate is unknown
+	  A 0/1 frame rate gave a zero frameRateNumerator in the rate control layer
+	  (VUID-VkVideoEncodeRateControlLayerInfoKHR-frameRateNumerator-08350). Use
+	  the 30/1 fallback the H.264 and H.265 base classes already use.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13326>
+
+2026-12-03 17:21:17 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* sys/nvcodec/gstnvencobject.cpp:
+	  nvencoder: Flush pending CUDA uploads on cached input resources
+	  GstNvEncObject::acquireResourceCuda() returns early when a
+	  GstCudaMemory already carries a registered NVENC input resource,
+	  skipping gst_memory_map(..., GST_MAP_READ_NVENC). If CPU writes set
+	  GST_CUDA_MEMORY_TRANSFER_NEED_UPLOAD on that memory (for example when
+	  cudadownload passes a GstCudaMemory through to textoverlay directly
+	  upstream of the encoder), the CPU staging buffer is never uploaded to
+	  device memory.
+	  Map and unmap the memory with GST_MAP_READ_NVENC when
+	  GST_CUDA_MEMORY_TRANSFER_NEED_UPLOAD is set before returning the cached
+	  resource.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13324>
+
+2026-12-03 17:21:16 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* gst-libs/gst/cuda/gstcudautils.cpp:
+	  cuda: Sync source CUDA memory when copying on a different stream
+	  In gst_cuda_buffer_copy(), when both source and destination are
+	  GstCudaMemory, the copy runs on the destination's CUDA stream. Mapping
+	  src_buf with GST_MAP_READ | GST_MAP_CUDA may queue an asynchronous
+	  staging-to-device upload on src's own stream via
+	  gst_cuda_memory_upload() (which leaves synchronization to the caller),
+	  or upstream may have left pending GPU work on src's stream.
+	  Sync src_cmem via gst_cuda_memory_sync() before launching
+	  CuMemcpy2DAsync when src's CUDA stream differs from the copy stream.
+	  Without this, pipelines such as cudaconvertscale ! cudadownload
+	  (passthrough) ! textoverlay ! cudaupload ! nvcudah264enc/nvh264enc race
+	  between the H2D upload on cudaconvertscale's stream and the D2D copy on
+	  the encoder's stream, causing the overlay to blink on and off.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13324>
+
+2026-11-30 09:08:16 -0500  Xavier Claessens <xclaessens@netflix.com>
+
+	* ext/webrtc/gstwebrtcbin.c:
+	  webrtcbin: take ref on webrtcbin while task are queued
+	  This fixes a crash if webrtcbin is disposed before being set to NULL
+	  state. That should not happen in well behaving applications, but better
+	  not crash.
+	  That was happening because of a race in webrtcsink, see:
+	  https://gitlab.freedesktop.org/gstreamer/gst-plugins-rs/-/merge_requests/3462
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13320>
+
+2026-11-22 17:02:58 -0500  Nils Schimmelmann <nschimme@mume.org>
+
+	* ext/faac/gstfaac.c:
+	* ext/faac/gstfaac.h:
+	* tests/check/elements/faac.c:
+	  faac: port encoder element to faac 3.0 ABI
+	  gstfaac.c fails to build against faac 3.0 because the faac_* ABI renamed parameter fields and removed legacy ones.
+	  Older faac versions remain unchanged.
+	  For faac 3.0 builds:
+	  - Pass bitrate undivided (stream-wide) and scale the over-limit clamp by channel count
+	  - Set rate_control explicitly so default VBR does not fail to open
+	  - Treat midside=true as automatic stereo mode instead of forced mid/side
+	  - Turn TNS on by default to match upstream default behavior
+	  - Leave PNS at its default (on), keep MPEG-2 ADTS-only while MPEG-4 allows raw or ADTS, and surface library errors
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13317>
+
+2026-12-01 09:03:28 +0100  Vincent <vin.legrand11@gmail.com>
+
+	* gst-libs/gst/vulkan/gstvkencoder-private.c:
+	  vulkan: encoder: fail picture init when the input has no encode view
+	  gst_vulkan_encoder_picture_init() did not check the view it creates of the
+	  input image. When the input is not an encode source image, for example
+	  behind a tee, which asks downstream for no pool, so vulkanupload keeps its
+	  own images, the view is NULL and gst_vulkan_encoder_encode() aborts on an
+	  assertion. Fail the picture init instead, so the encoder returns
+	  not-negotiated.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13315>
+
+2026-12-01 14:34:30 +0100  Tomas Granath <tomas.granath@outlook.com>
+
+	* sys/nvcodec/gstnvdec.c:
+	  nvcodec: Fix SEGV
+	  Handle failure from gst_video_decoder_set_output_state
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13299>
+
+2026-11-30 17:27:26 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* sys/nvcodec/kernel/gstcudaconverter.cu:
+	  cudaconverter: Skip blending when sample alpha is zero
+	  Avoid reading and writing destination pixels when sample.w == 0 during
+	  blending. This leaves destination pixels untouched inside transparent
+	  regions of an overlay bounding box and prevents float-to-int truncation
+	  drift.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13284>
+
+2026-11-30 17:26:40 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* sys/nvcodec/gstcudaconverter.cpp:
+	* sys/nvcodec/kernel/gstcudaconverter.cu:
+	  cudaconverter: Clamp destination launch bounds to frame dimensions
+	  When fill-border is disabled and dest-x or dest-y is negative, passing
+	  unclamped offsets into the kernel caused out-of-bounds GPU writes because
+	  GstCudaConverterMain only checked the upper frame bounds.
+	  Clamp the launch rectangle to [0, width) x [0, height), skip the kernel
+	  launch when the intersection is empty, and add negative coordinate bounds
+	  checks in GstCudaConverterMain.
+	  Co-authored-by: Seungha Yang <seungha@centricular.com>
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13284>
+
+2026-11-28 18:03:10 +0100  Clément Péron <peron.clem@gmail.com>
+
+	* gst-libs/gst/codecs/gsth264picture.c:
+	  codecs: h264decoder: Bump without reordering even if the DPB is full
+	  In low-latency mode, gst_h264_dpb_needs_bump() falls back to the
+	  normal bumping rules as soon as the DPB has no empty frame buffer.
+	  When the SPS sets max_dec_frame_buffering to 1, the DPB is full right
+	  after each picture is added, so the extra bump done at the end of
+	  gst_h264_decoder_finish_picture() never outputs it: every picture
+	  waits for the next one, which adds one frame interval of latency
+	  (67 ms at 15 fps, 200 ms at 5 fps). Axis cameras send such streams,
+	  with max_num_reorder_frames set to 0.
+	  When max_num_reorder_frames is 0, output order is decoding order, so
+	  the num_reorder_frames rule can bump the picture right away whether
+	  the DPB is full or not. Streams that declare reordering keep the
+	  current behaviour.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13273>
+
+2026-11-26 22:18:57 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* gst/videoparsers/gsth264parse.c:
+	  h264parse: Derive the end position of a pic_timing SEI ending an AU
+	  The end position of the pic_timing SEI is recorded from the start of
+	  the NAL that follows it, so an SEI that is the last NAL of the access
+	  unit has none. That was warned about, but the unknown end position was
+	  then used anyway. The resulting negative SEI size was handed to
+	  GST_MEMDUMP_OBJECT as an unsigned length, reading past the buffer at
+	  memdump log level.
+	  As the SEI ends the access unit in this case, its end position is
+	  simply the size of the buffer, so derive it from there instead of
+	  failing the timecode update.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13266>
+
+2026-11-27 15:17:51 +0900  Seungha Yang <seungha@centricular.com>
+
+	* sys/nvcodec/gstnvh264encoder.cpp:
+	  nvh264enc: Enable VUI bitstream_restriction_flag
+	  Let NVENC signal reorder and decoded picture buffer limits so decoders
+	  can avoid unnecessary output delay
+	  Co-authored-by: Connor Timmins <connor.timmins@coram.ai>
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13256>
+
+2026-10-26 14:17:33 +0100  Stéphane Cerveau <scerveau@igalia.com>
+
+	* ext/webrtcdsp/meson.build:
+	  webrtcdsp: add c++17 and c++20 support with meson
+	  remove useless msvc block to enable c++20,
+	  use by default c++17,c++20 support as
+	  GNOME 51 integration needs c++20 as well.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13251>
+
+2026-11-23 14:52:34 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* sys/nvcodec/gstcudaconvertscale.c:
+	  cudaconvertscale: Lazily create converter on passthrough
+	  gst_cuda_base_convert_set_info() previously constructed a
+	  GstCudaConverter unconditionally even when self->same_caps was TRUE,
+	  triggering unnecessary NVRTC/CuModuleLoadData calls on no-op
+	  passthrough elements (such as NV12->NV12 cudaconvert or identity
+	  video-direction).
+	  Defer GstCudaConverter creation to gst_cuda_base_convert_transform()
+	  when same_caps is TRUE.
+	  Co-authored-by: Seungha Yang <seungha@centricular.com>
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13201>
+
+2026-11-17 11:16:40 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfdemux.c:
+	* gst/mxf/mxfdemux.h:
+	* tests/check/elements/mxfdemux.c:
+	* tests/files/mxf-short-audio.mxf:
+	  mxfdemux: Fix seeks past the end in pull mode
+	  A seek in pull mode that put pads past the end of their tracks went
+	  wrong in two ways:
+	  1. If every pad ended up past its end, we returned FALSE but the segment
+	  still changed and the pads moved to the end of their tracks, so the seek
+	  did get through. The streaming task then continued reading from wherever
+	  it was before the seek and only sent segdone or EOS once it reached the
+	  end of the file. This was most annoying in seeks from near the start of
+	  the file, especially with big files and slow I/O.
+	  2. If only some pads ended up past their end, the seek succeeded but
+	  playback would get stuck. After a seek past the end of the audio track
+	  but before the end of video, the streaming task kept jumping back to
+	  where the audio track ended and re-reading the same video frame forever,
+	  so the audio pad never got EOS or segdone.
+	  Such seeks now return TRUE, flag relevant pads for EOS and the streaming
+	  task sends that before reading anything.
+	  The new flag (need-eos) is based on find_essence_element() returning -1.
+	  The check inside that function, which returns -1 if we're past the track
+	  end, was too late and in an edge case (e.g. PCM audio in an unfinished
+	  file) find_edit_entry() would actually return an offset before the
+	  position check ran and so EOS never got flagged. Simply checking the
+	  position earlier looks like the (more) correct approach.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13227>
+
+2026-11-18 18:38:57 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfdemux.c:
+	  mxfdemux: Fix possible crash near end of unfinished file
+	  next_partition can be null in an unfinished recording, for example.
+	  After a seek past the end of such a file, seeking back and playing into
+	  the last body partition crashed because of null deref.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13227>
+
+2026-11-17 15:34:40 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfdemux.c:
+	* tests/check/elements/mxfdemux.c:
+	* tests/files/mxf-open.mxf:
+	  mxfdemux: Don't send EOS from the seek scan
+	  Seeking just past the end of the video in an MXF without an index for
+	  its end (e.g. when a recorder crashed or so) could cause some pads to
+	  never get a segment or a segdone.
+	  When the scan in find_essence_element() hit the end of the file, it
+	  pushed EOS or segdone for every pad past the end of its track. In
+	  a flushing seek those events got dropped and the pads stayed EOS, so
+	  the streaming task would just skip them. In a non-flushing seek they
+	  reached downstream without a new segment/seqnum being sent first.
+	  The scan now only records the track durations and leaves EOSing to the
+	  streaming task entirely.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13227>
+
+2026-11-25 12:21:30 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* sys/nvcodec/gstcudaconverter.cpp:
+	  cudaconverter: Pop CUDA context in dispose
+	  gst_cuda_converter_dispose() pushed self->context without popping it,
+	  leaving the context on the calling thread's stack. Once destroyed, the
+	  thread stayed bound to a destroyed CUcontext, breaking later CUDA calls
+	  with CUDA_ERROR_INVALID_CONTEXT.
+	  Also synchronize the stream inside the push/pop block before unloading
+	  the modules.
+	  Regressed in 8ac6cb2c1c (!9523) and 700e31d146 (!8516).
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13207>
+
+2026-11-25 09:10:40 +0100  Stéphane Cerveau <scerveau@igalia.com>
+
+	* ext/onnx/gstonnxinference.c:
+	  onnx: fix api calls to disable Telemetry
+	  After dcee733aa39, the build was failing due misuse
+	  of the local/member variables.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13205>
+
+2026-11-25 05:28:54 +0100  Edward Hervey <edward@centricular.com>
+
+	* ext/opencv/gstmotioncells.cpp:
+	* ext/opencv/gstmotioncells.h:
+	* ext/opencv/motioncells_wrapper.cpp:
+	* ext/opencv/motioncells_wrapper.h:
+	  opencv: motioncells: let each element own its MotionCells object
+	  motioncells_wrapper kept every instance in process-global state: a
+	  vector of id to object entries, a counter, and a MotionCells* that
+	  motion_cells_init() wrote before copying it into the new entry. init
+	  and free run from instance_init and finalize, so two threads creating
+	  or destroying elements raced through it: the object could be deleted
+	  twice, and the vector corrupted itself under concurrent modification.
+	  Reported with a reproducer in #5461.
+	  Lock it or remove the sharing. The handle existed so a C element could
+	  refer to a C++ object; the element is C++ since 10085a5d012, so the
+	  id is pure indirection now. Drop the registry: the element keeps the
+	  MotionCells pointer itself, created in instance_init and deleted in
+	  finalize, and the wrapper functions take it as an argument. No state
+	  is shared between instances, so nothing needs a lock. The "idx
+	  failed" return values go with the lookup that produced them.
+	  Closes #5461
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13203>
+
+2026-11-24 17:40:03 +0100  Stéphane Cerveau <scerveau@igalia.com>
+
+	* gst-libs/gst/vulkan/gstvkqueue.c:
+	  vkqueue: unlock the device on command pool creation failure
+	  gst_vulkan_queue_create_command_pool() locked the device object a second
+	  time instead of unlocking it when vkCreateCommandPool() failed.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13197>
+
+2026-10-21 16:47:10 +0900  Haihua Hu <jared.hu@nxp.com>
+
+	* gst-libs/gst/codecparsers/gstvc1parser.c:
+	  vc1parser: use checked bit reads in get_unary()
+	  get_unary() read the bitstream with gst_bit_reader_get_bits_uint8_unchecked()
+	  and none of its ~20 callers in the frame header parsers check the remaining
+	  size first. On a truncated or crafted frame header the reader therefore
+	  walks past the end of the buffer:
+	  heap out-of-bounds read of up to 4 bits per call , and reader->byte
+	  moves beyond reader->size, so gst_bit_reader_get_remaining()
+	  (size * 8 - pos, unsigned) wraps to ~4G. Every later
+	  "if (gst_bit_reader_get_remaining (br) < N)" guard in the VC-1 parser then
+	  passes, turning the following _unchecked reads into unbounded OOB reads.
+	  Switch to the checked gst_bit_reader_get_bits_uint8(). On short data the
+	  helper returns early with a value in [0, len], so callers that index
+	  vc1_mvmode_table / vc1_mvmode2_table stay in range, and the next checked
+	  read in the caller fails cleanly.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13189>
+
+2026-10-19 21:58:48 +0900  Haihua Hu <jared.hu@nxp.com>
+
+	* gst-libs/gst/codecparsers/gsth264parser.c:
+	  h264parser: bound PPS pic_size_in_map_units_minus1
+	  For slice_group_map_type == 6 the PPS carries pic_size_in_map_units_minus1
+	  as an unbounded ue(v) and it was used directly to size the slice_group_id
+	  allocation:
+	  READ_UE (&nr, pps->pic_size_in_map_units_minus1);
+	  pps->slice_group_id = g_new (guint8, pic_size_in_map_units_minus1 + 1);
+	  A crafted PPS could request an allocation of up to ~4 GiB. On 32-bit
+	  targets g_new() aborts on failure, killing the process.
+	  Per H.264 7.4.2.2 the value shall be equal to PicSizeInMapUnits - 1, so:
+	  - bound it with READ_UE_MAX against the SPS picture size (computed in
+	  64 bits, since the SPS fields are unbounded ue(v) values as well)
+	  - make sure the NAL has enough bits left for all entries before allocating
+	  No heap overflow was possible before (every read is checked), so the
+	  impact is limited to memory exhaustion / abort.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13191>
+
+2026-03-13 15:16:05 +0100  Stéphane Cerveau <scerveau@igalia.com>
+
+	* gst-libs/gst/vulkan/gstvkencoder-private.c:
+	  vulkan: validate and set required encode feedback flags explicitly
+	  Check that the driver supports both BUFFER_OFFSET and BYTES_WRITTEN
+	  encode feedback flags before creating the query pool, failing with
+	  VK_ERROR_FEATURE_NOT_PRESENT if either is missing.
+	  Set these flags explicitly instead of masking off HAS_OVERRIDES with a
+	  bitwise NOT, which could pass unrecognized bits from newer drivers (e.g.
+	  NVIDIA 595.44.00) to vkCreateQueryPool causing validation errors and
+	  crashes.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13188>
+
+2026-04-06 21:56:05 +0200  Víctor Manuel Jáquez Leal <vjaquez@igalia.com>
+
+	* gst-libs/gst/vulkan/gstvkencoder-private.c:
+	  vulkan: libs: check header version after vulkan caps retrieving
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13188>
+
+2026-04-06 21:12:38 +0200  Víctor Manuel Jáquez Leal <vjaquez@igalia.com>
+
+	* ext/vulkan/vkh264enc.c:
+	* gst-libs/gst/vulkan/gstvkencoder-private.c:
+	* gst-libs/gst/vulkan/gstvkencoder-private.h:
+	  vulkan: rename GstVulkanEncoderPicture variable
+	  In order to explicit its purpose and usage, since it's not an arbitrary offset,
+	  but the size used by the bitstream headers appended in a buffer, if any.
+	  Also, completed a bit the internal documentation.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13188>
+
+2026-10-11 11:33:20 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/codecs/gsth264decoder.c:
+	  h264decoder: Try to recover from reference picture overflow
+	  Broken MMCO instructions can leave too many reference pictures in the DPB.
+	  This can cause pictures to be output earlier than their intended display
+	  order when bumping is needed to make room in the DPB.
+	  Unmark old references when the reference count exceeds the allowed limit
+	  to preserve POC output order.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-10 16:41:45 +0900  Seungha Yang <seungha@centricular.com>
+
+	* sys/nvcodec/gstnvh264dec.cpp:
+	  nvh264dec: Fix reference handling for field pictures
+	  Check the second field when building the reference list, even if
+	  the first field is no longer referenced
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-10 16:40:52 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/dxva/gstdxvah264decoder.cpp:
+	  dxvah264decoder: Fix reference handling for field pictures
+	  Check the second field when building the reference list, even if
+	  the first field is no longer referenced
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-10 16:09:41 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/codecs/gsth264picture.c:
+	  h264decoder: Keep field pairs until both fields are unused
+	  Keep both field pictures in the DPB as long as either field is still
+	  needed for reference or output.
+	  This avoids dangling other_field pointers and incorrect DPB fullness
+	  calculation when only one field remains referenced
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-10 15:22:45 +0900  Seungha Yang <seungha@centricular.com>
+
+	* tests/check/libs/h264picture.c:
+	* tests/check/meson.build:
+	  tests: Add unit tests for H.264 DPB bumping
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-10 15:21:53 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/codecs/gsth264decoder.c:
+	* gst-libs/gst/codecs/gsth264picture.c:
+	  h264decoder: Fix emergency bumping of field pictures
+	  Emergency bumping could remove only one field of a complementary pair,
+	  leaving the other field in the DPB and holding decoder resources.
+	  Remove both fields when evicting a pair, and avoid outputting pictures
+	  that have already been output.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-03 15:50:54 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/dxva/gstdxvah264decoder.cpp:
+	  dxvah264dec: Handle gap field picture
+	  Enable gap field awareness and ignore non-existing complementary field
+	  when filling the reference list
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-03 15:51:55 +0900  Seungha Yang <seungha@centricular.com>
+
+	* sys/nvcodec/gstnvh264dec.cpp:
+	  nvh264dec: Handle gap field picture
+	  Enable gap field awareness and ignore non-existing complementary field
+	  when filling the reference list
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-03 07:27:30 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/codecs/gsth264decoder.c:
+	* gst-libs/gst/codecs/gsth264decoder.h:
+	* gst-libs/gst/codecs/gsth264picture.c:
+	  h264decoder: Add support for gap field picture inserting
+	  Instead of always dropping an incomplete field picture,
+	  complete it with a non-existing gap field if the subclass supports it.
+	  Mark the codec frame as corrupted so that baseclass can decide whether to
+	  use or drop the output depending on discard-corrupted-frames property
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-10-03 06:09:58 +0900  Seungha Yang <seungha@centricular.com>
+
+	* gst-libs/gst/codecs/gsth264decoder.c:
+	  h264decoder: Handle incomplete field picture
+	  An incomplete field picture can be left in the DPB
+	  when its complementary field is missing. It can be incorrectly
+	  paired with a later field and also prevent the picture from being removed
+	  from the DPB.
+	  Drop the incomplete picture when the following picture cannot complete it
+	  and release the associated codec frame
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13182>
+
+2026-11-10 18:37:31 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfdemux.c:
+	  mxfdemux: Take frame reordering into account at segment stop
+	  The pull-mode segment end check compares the current time against the
+	  seg stop. For video that time follows the stored order. With B-frames, a
+	  frame supposed to be shown just before the stop might be stored after
+	  the reference frame, in which case the segment would end before the
+	  actually wanted frame was pushed.
+	  mxfdemux now keeps going until the current time passes stop + maximum
+	  temporal offset. The same shift is already used for PTS and segment
+	  calculations elsewhere (see the need_segment part of
+	  handle_generic_container_essence_element). Downstream will then usually
+	  clip the extra data to the actual segment stop after decoding.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13176>
+
+2026-11-23 14:52:34 +0530  Nirbheek Chauhan <nirbheek.chauhan@coram.ai>
+
+	* sys/nvcodec/gstcudaconverter.cpp:
+	  cudaconverter: Release g_kernel_table_lock before CuModuleLoadData
+	  g_kernel_table_lock was held across CuModuleLoadData(), serializing all
+	  concurrent cudaconvert/cudascale initializations behind a single global
+	  mutex while each thread waited on libcuda's primary-context write lock.
+	  Narrow g_kernel_table_lock to only protect CUBIN/PTX cache lookup,
+	  compilation, and insertion; call CuModuleLoadData() after releasing the
+	  lock.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13181>
+
+2026-11-18 18:07:13 -0500  Xavier Claessens <xclaessens@netflix.com>
+
+	* gst/unixfd/gstunixfdsrc.c:
+	* tests/check/elements/unixfd.c:
+	  unixfdsrc: Drop buffers with PTS/DTS before pipeline start time
+	  If the service pipeline has a bit of buffering, especially when it uses
+	  wait-for-client, the first few buffers received in a new client can be
+	  outdated. Those buffers all had PTS/DTS=0 which cause issues in e.g.
+	  audio encoders. Now we drop them and only keep buffers that have PTS/DTS
+	  that can be reprensented in the client pipeline's running time.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13175>
+
+2026-11-18 14:21:09 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfmux.c:
+	  mxfmux: Fix sorting pads of the same track type
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13173>
+
+2026-11-18 15:20:51 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfmux.c:
+	  mxfmux: Fix start positions of index segments in longer files
+	  Each new index table segment copied the start position of the previous
+	  one instead of looking at where it ends, so every segment claimed to
+	  start at 0. A demuxer then wouldn't find any position past the first
+	  segment in the index, e.g. with mxfdemux seeking fell back to reading
+	  the file from the start.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13173>
+
+2026-11-17 17:10:51 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfmux.c:
+	  mxfmux: Fix sign of index keyframe offsets
+	  mxfmux wrote each keyframe offset as the distance since last keyframe as
+	  a positive number, while the spec defines it as the offset to the
+	  previous keyframe, meaning a negative number. mxfdemux implements it
+	  properly and expects a negative offset there. As a result, keyframe
+	  seeks in a long GOP file written by mxfmux would go forward instead of
+	  back to the keyframe before the requested position.
+	  In addition to that, keyframes more than 128 frames back can't fit into
+	  this field, so in such cases the offset is now set to 0 and a demuxer
+	  should search back for the keyframe flag instead.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13173>
+
+2026-11-23 01:24:05 +0000  Leonid Poliakov <leonid@tibbo.com>
+
+	* ext/dtls/gstdtlsconnection.c:
+	  dtlsconnection: clear BIO retry flags before writing
+	  Since "dtls: make BIO read signal retry instead of EOF when no data"
+	  (!11897), bio_method_read() sets the read retry flags when no datagram
+	  is queued. The same BIO is used for writing, and bio_method_write() left
+	  those flags set.
+	  When dtlsenc's src pad is flushing, on_send_data() refuses the record and
+	  bio_method_write() returns -1. With the stale retry flag OpenSSL takes the
+	  failed write for a retry, SSL_get_error() returns SSL_ERROR_WANT_READ, and
+	  gst_dtls_connection_send() reports GST_FLOW_OK with 0 bytes written.
+	  dtlsenc's sink_chain() then retries the same buffer forever, queueing a
+	  new record each time, and the element never shuts down.
+	  Clear the retry flags at the start of every write, as a BIO write method
+	  is expected to.
+	  Fixes #5442
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13170>
+
+2026-11-08 09:40:31 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	  uvcsink: Unblock v4l2sink when the host stops streaming
+	  On STREAMOFF, the switch back to the fakesink, which stops the v4l2sink
+	  and thereby does the VIDIOC_STREAMOFF the gadget driver waits for, is
+	  done from the idle probe, so only after the current buffer has been
+	  handled by the v4l2sink.
+	  But once all its buffers are queued, v4l2sink waits in VIDIOC_DQBUF for
+	  the driver to return one, which may not happen anymore after the host
+	  stopped reading. The idle probe was then never called, the gadget
+	  driver was never told to stop and ignored the next STREAMON from the
+	  host, so streaming only worked sometimes after the first session,
+	  depending on the state of the v4l2sink when the host stopped.
+	  Send FLUSH_START to the v4l2sink from the event thread on STREAMOFF to
+	  unblock it. As this flush is internal to uvcsink, don't return the
+	  resulting GST_FLOW_FLUSHING upstream, where it would stop the streaming
+	  thread of the source. The idle probe then switches to the fakesink as
+	  before, and the v4l2sink is reset by going through READY.
+	  The event thread sets streamoff before checking whether the v4l2sink is
+	  linked, and the streaming thread checks streamoff after linking it, so a
+	  STREAMOFF racing with the switch to the v4l2sink is always handled
+	  before a buffer could block in it. The flush is sent without holding
+	  the state lock.
+	  See https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-10-30 16:22:04 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	  uvcsink: Don't pass colorimetry on to v4l2sink
+	  The UVC gadget driver ignores the colorspace set on the video device and
+	  always reports V4L2_COLORSPACE_SRGB, for every format including MJPEG.
+	  v4l2sink translates that to colorimetry 2:4:7:1 and refuses to set caps
+	  with any other colorimetry ("Device wants 2:4:7:1 colorimetry").
+	  During negotiation this isn't noticed, as v4l2sink adds variants of the
+	  probed caps without colorimetry to its caps. So e.g.
+	  videotestsrc ! jpegenc ! jpegparse ! uvcsink
+	  negotiates jpegenc's colorimetry=bt601 fine while the host isn't
+	  streaming, but fails with not-negotiated once the host starts streaming
+	  and the caps reach the v4l2sink. Only setting colorimetry=2:4:7:1
+	  upstream made it work.
+	  The colorimetry used by the host is announced by the color matching
+	  descriptor of the gadget configuration, the value set on the video
+	  device has no effect on the stream. Remove the colorimetry field from
+	  the caps passed on to v4l2sink.
+	  See https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-11-08 09:39:08 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	* sys/uvcgadget/gstuvcsink.h:
+	  uvcsink: Fix streaming only working for the first host session
+	  On STREAMOFF, the idle probe installed a probe dropping all buffers
+	  until a CAPS query or event cleared the streamoff flag. As IDLE probes
+	  only run after a buffer was actually pushed, the idle probe was not
+	  called anymore while buffers were dropped. If no CAPS query arrived,
+	  e.g. because a parser like jpegparse answers it without asking
+	  downstream, the flag was never cleared, all buffers were dropped for
+	  good and the next STREAMON from the host was never handled.
+	  The same happened for a STREAMON that required renegotiation, if the
+	  host stopped streaming before upstream sent new caps. Dropping buffers
+	  also lets a non-live source such as videotestsrc run ahead of the
+	  clock, so even once data flows again, the sink waits for a long time.
+	  Handle STREAMOFF directly in the idle probe by switching back to the
+	  fakesink, which stops the v4l2sink and thereby does the VIDIOC_STREAMOFF
+	  the gadget driver waits for before it accepts the next STREAMON. For a
+	  STREAMON that requires renegotiation, send a single RECONFIGURE event
+	  and keep passing buffers to the synchronising fakesink until the CAPS
+	  event switches to the v4l2sink, instead of dropping them. A STREAMOFF
+	  makes a not yet handled STREAMON obsolete.
+	  With the STREAMON and STREAMOFF handling done by the idle probe, the
+	  CAPS query handler doesn't need to update the streaming state anymore.
+	  Switching sinks now only happens in the streaming thread, from the idle
+	  probe or on a CAPS event.
+	  See https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-11-08 09:38:37 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	  uvcsink: Don't depend on a CAPS query to start streaming
+	  On STREAMON, the idle probe drops all buffers and sends a RECONFIGURE
+	  event upstream. If the negotiated caps already match the format the
+	  host committed, the switch to the v4l2sink only happens once a CAPS
+	  query reaches uvcsink as result of the renegotiation.
+	  This query is not guaranteed to arrive: parsers based on GstBaseParse
+	  without a get_sink_caps implementation, such as jpegparse, answer it
+	  from their template without asking downstream. With
+	  videotestsrc ! jpegenc ! jpegparse ! uvcsink
+	  uvcsink thus never switched to the v4l2sink and dropped all buffers.
+	  As the gadget never did VIDIOC_STREAMON, the host's STREAMON timed out
+	  with ETIMEDOUT.
+	  If the caps are unchanged there is nothing to renegotiate, so switch to
+	  the v4l2sink directly from the idle probe.
+	  Also re-evaluate caps_changed on every commit. It was only ever set to
+	  TRUE there, so after a commit that required renegotiation but never got
+	  streamed, a following commit matching the current caps still waited for
+	  a CAPS event that never came.
+	  See https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-11-08 09:38:09 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	* sys/uvcgadget/gstuvcsink.h:
+	  uvcsink: Protect state shared between threads with a mutex
+	  The streaming state (streaming, streamon, streamoff, caps_changed) and
+	  cur_caps are accessed from both the event thread handling the UVC events
+	  and the streaming thread. The flags were written with g_atomic_int_set()
+	  in some places and read and written plainly in others, and cur_caps was
+	  replaced by the event thread on COMMIT while the streaming thread used
+	  it in the CAPS query and event handlers, without any synchronisation.
+	  Put all of this state under a single state_lock and document it in the
+	  header. The lock is only held to access the fields, never while calling
+	  into other elements or pads, so it can't take part in a deadlock with
+	  the streaming or state locks: decisions are taken on a snapshot of the
+	  state, and actions like switching the sink happen after releasing it.
+	  This also replaces taking the element's state lock in the event thread,
+	  which was only used to update the flags, and drops the unused
+	  UVCSINK_MSG_LOCK macros. No functional change intended.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-10-28 23:58:25 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	  uvcsink: Check ACCEPT_CAPS against the v4l2sink
+	  While the host is not streaming, the sink ghost pad targets the
+	  internal fakesink, so the default ACCEPT_CAPS handling accepts any
+	  caps. Caps that v4l2sink won't take are thus only detected once the
+	  host starts streaming, and then in a way that is hard to diagnose.
+	  For example, v4l2sink requires image/jpeg caps with parsed=true, which
+	  jpegenc does not set. With
+	  gst-launch-1.0 videotestsrc ! jpegenc ! uvcsink
+	  the caps negotiated upstream are never a subset of the caps committed
+	  by the host, so caps_changed is set and the switch to the v4l2sink waits
+	  for a new CAPS event. If the host selected the resolution upstream
+	  already produces, renegotiation results in the same caps, no CAPS event
+	  is sent, and all buffers are dropped forever: the host never receives
+	  a frame. If the resolution differs, v4l2sink rejects the new caps and
+	  the pipeline fails with not-negotiated.
+	  Forward the ACCEPT_CAPS query to the v4l2sink, which is open in READY
+	  and answers with the device caps, so such pipelines fail negotiation
+	  at startup. Adding jpegparse after jpegenc makes them work.
+	  See https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-10-22 21:15:35 +0000  Michael Grzeschik <grzeschik@puzzle.ch>
+
+	* sys/uvcgadget/gstuvcsink.c:
+	  uvcsink: Honour the filter of CAPS queries
+	  Before the UVC host commits a format, cur_caps holds all caps probed
+	  from the v4l2sink, which list the memory:DMABuf / format=DMA_DRM
+	  variants first. The CAPS query handler returned these as-is, ignoring
+	  the filter.
+	  basesrc assumes the peer's CAPS query result is a subset of its filter
+	  and fixates the first structure, so e.g. videotestsrc got configured
+	  with format=DMA_DRM, which has no pack function, and crashed in
+	  convert_hline_generic() while rendering the first frame:
+	  gst-launch-1.0 videotestsrc ! uvcsink v4l2sink::device=/dev/video0
+	  Intersect the result with the query filter, as required for CAPS
+	  queries.
+	  Fixes: https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/5379
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13144>
+
+2026-11-12 15:57:02 +0000  Daniel Golle <daniel@makrotopia.org>
+
+	* sys/v4l2codecs/gstv4l2codecav1dec.c:
+	  v4l2codecs: av1: Keep the pool on downstream renegotiation
+	  The AV1 decoder allocates the same way as the VP9 one: a downstream
+	  reconfiguration while streaming runs decide_allocation() again through
+	  the "Ignore downstream renegotiation request" path of negotiate(), and
+	  a second set of OUTPUT and CAPTURE buffers is created next to the one
+	  in the streaming queues.
+	  Keep the current allocation while streaming as long as the allocators
+	  are in place, so the AV1 stateless decoder plugin is aligned with the
+	  others (H.264, H.265, MPEG-2, VP8 and VP9). negotiate() resets the
+	  allocation on a format change, so inter-frame resolution changes still
+	  get new buffers. The check was dropped with commit 7fb19b37d8
+	  ("v4l2codecs: av1: Allow inter-frames resolution change").
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13141>
+
+2026-11-12 15:57:02 +0000  Daniel Golle <daniel@makrotopia.org>
+
+	* sys/v4l2codecs/gstv4l2codecvp9dec.c:
+	  v4l2codecs: vp9: Keep the pool on downstream renegotiation
+	  When downstream requests a reconfiguration while the decoder is
+	  streaming, the base class calls negotiate() again. The decoder takes
+	  its "Ignore downstream renegotiation request" path there, but still
+	  chains up, and decide_allocation() allocates a second set of OUTPUT and
+	  CAPTURE buffers while the first set is still in the streaming queues.
+	  On rkvdec, with a sink that asks for 8 buffers, the CAPTURE queue runs
+	  into the VB2 limit of 32 buffers and decoding fails with "Not enough
+	  memory to allocate source buffers".
+	  Keep the current allocation while streaming as long as the allocators
+	  are in place, as the H.264, H.265, MPEG-2 and VP8 decoders do.
+	  negotiate() resets the allocation on a format change, so an inter-frame
+	  resolution change still gets new buffers. The check was dropped with
+	  commit e13065b22a ("v4l2codecs: vp9: Allow inter-frames resolution
+	  change"), so since that commit the old buffers have not been freed
+	  until the next streamoff and were temporarily leaking on drivers
+	  without VIDIOC_REMOVE_BUFS such as rkvdec.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13141>
+
+2026-11-18 21:18:39 +0100  Ruben Gonzalez <rgonzalez@fluendo.com>
+
+	* ext/onnx/gstonnxinference.c:
+	  onnx: disable onnxruntime telemetry again
+	  It was added originally in commit 89c23137d3, but dropped in the port
+	  to C in commit c28a3d320b.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13123>
+
+2026-11-09 13:44:38 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* gst/mxf/mxfmpeg.c:
+	  mxfmpeg: Detect H.264 keyframes
+	  Without an index present (e.g. in an unfinished file) every H.264 frame
+	  was treated as a keyframe. That meant after a seek in such a file
+	  mxfdemux could start sending from a P-frame and a downstream decoder
+	  wouldn't produce anything useful until the next I-frame.
+	  An access unit now counts as a keyframe if its first slice is an IDR, I
+	  or SI slice, similar to h264parse but only looking at the first slice.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13117>
+
+2026-11-13 13:44:14 +0100  Piotr Brzeziński <piotr@centricular.com>
+
+	* sys/applemedia/avsamplevideosink.m:
+	* sys/applemedia/vtenc.c:
+	  applemedia: Fix error -6661 when creating a CVPixelBuffer on macOS 27.3+
+	  Recent macOS 27.3 beta started enforcing a size check between dataPtr
+	  and dataSize passed to CVPixelBufferCreateWithPlanarBytes. dataPtr can't
+	  be null because older macOS versions refuse to call the release callback
+	  without it, but size needs to be 0 as per header docs. That matches what
+	  Chrome does and is confirmed to be working on 27.3.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13108>
+
+2026-11-17 17:02:15 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	  libde265dec: Use g_malloc() for the codec data
+	  g_malloc() aborts the process when the allocation fails, so the assertion is not
+	  needed. Empty codec data is not stored at all now. Also refuse oversized codec
+	  data instead of truncating it to the int size field.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13099>
+
+2026-11-17 16:21:34 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	  libde265dec: Release the frame when returning a picture fails
+	  Neither the input frame nor the output frame was released on these error
+	  paths, so both stayed in the frame list of the decoder forever.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13099>
+
+2026-11-17 16:20:18 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/libde265/libde265-dec.c:
+	  libde265dec: Unmap the codec data in all error cases
+	  Four of the hvcC parsing errors returned without unmapping the buffer.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13099>
+
+2026-11-16 19:24:11 +0100  Jan Alexander Steffens (heftig) <heftig@archlinux.org>
+
+	* ext/spandsp/gstspanplc.c:
+	  spandsp: Build with spandsp 3
+	  This is spandsp from https://github.com/freeswitch/spandsp
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13091>
+
+2026-11-16 00:53:45 +0000  Michael Krasnow <mkrasnow@netflix.com>
+
+	* ext/qroverlay/gstbaseqroverlay.c:
+	  qroverlay: fix leaks of the QR code and the overlay pixels buffer
+	  Each time the QR payload changes, the draw callback encodes a new
+	  QRcode and draws a new overlay, and leaks both:
+	  - The QRcode returned by QRcode_encodeString() was never freed.
+	  - The pixels buffer from gst_buffer_new_wrapped() was never unreffed
+	  after gst_video_overlay_rectangle_new_raw(), which takes its own
+	  reference to it.
+	  With a payload that changes on every frame, a 1080p60 pipeline leaked
+	  about 77 KB per frame (~4.6 MB/s) until the process was OOM killed.
+	  A payload that never changes is encoded once and is not affected.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13082>
+
+2026-10-29 18:51:46 +0200  Daniel Golle <daniel@makrotopia.org>
+
+	* sys/v4l2codecs/gstv4l2codech264dec.c:
+	* sys/v4l2codecs/gstv4l2codech265dec.c:
+	* sys/v4l2codecs/gstv4l2codecmpeg2dec.c:
+	  v4l2codecs: propagate flushing when acquiring the output buffer
+	  The h264, h265 and mpeg2 decoders take the output buffer for a picture
+	  from their src pool when they submit it. When downstream holds on to
+	  the decoded frames, as WebKit's video sink does, the pool runs empty
+	  and gst_buffer_pool_acquire_buffer() blocks until a frame comes back.
+	  A flush, such as the one a seek or a looping video performs, then
+	  unblocks it with GST_FLOW_FLUSHING. ensure_output_buffer() and
+	  submit_bitstream() returned that as a plain FALSE, which decode_slice()
+	  and end_picture() turned into GST_FLOW_ERROR, so the flush was reported
+	  as a fatal "Failed to decode data" and playback stopped.
+	  Make ensure_output_buffer() and submit_bitstream() return GstFlowReturn
+	  and propagate it through decode_slice() and end_picture(), so
+	  GST_FLOW_FLUSHING reaches the base class, which completes the flush.
+	  Commit eedb5a27ba ("v4l2codecs: av1/vp9: Properly propagate flow ret
+	  such as FLUSHING") did the same for av1 and vp9, and vp8 already
+	  returns the acquire flow.
+	  Signed-off-by: Daniel Golle <daniel@makrotopia.org>
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13029>
+
+2026-11-06 13:01:25 +0000  Tim-Philipp Müller <tim@centricular.com>
+
+	* meson.build:
+	  Back to development after 1.28.9
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13013>
+
+2026-11-13 21:14:20 +0900  Sungjoon Moon <sungjoon.moon@collabora.com>
+
+	* docs/plugins/gst_plugins_cache.json:
+	* ext/aom/gstav1enc.c:
+	  av1enc: limit threads property to 64
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13077>
+
+2026-11-13 21:04:39 +0900  Sungjoon Moon <sungjoon.moon@collabora.com>
+
+	* ext/aom/gstav1enc.c:
+	  av1enc: clamp auto threads to 64
+	  Fixes #5428
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13077>
+
+2026-09-09 14:37:00 +1000  Matthew Waters <matthew@centricular.com>
+
+	* sys/nvcodec/plugin.c:
+	  nvcodecs: fix build on devices without nvenc e.g. tegra
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13044>
+
+2026-11-04 17:27:52 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/hls/m3u8.c:
+	* ext/hls/m3u8.h:
+	* ext/vulkan/vkh264dec.c:
+	* gst-libs/gst/adaptivedemux/gstadaptivedemux.c:
+	* gst-libs/gst/va/gstvaallocator.c:
+	* gst/autoconvert/gstbaseautoconvert.c:
+	* gst/inter/gstintersurface.c:
+	* gst/inter/gstintersurface.h:
+	* sys/androidmedia/gstamcvideodec.c:
+	* sys/applemedia/corevideomemory.c:
+	* sys/applemedia/corevideomemory.h:
+	* sys/d3d11/gstd3d11deinterlace.cpp:
+	* sys/msdk/gstmsdkallocator_d3d.c:
+	* sys/msdk/gstmsdkallocator_libva.c:
+	* sys/msdk/gstmsdkcontext.h:
+	* sys/nvcodec/gstnvencoder.cpp:
+	* sys/nvcodec/gstnvencoder.h:
+	* sys/nvcodec/plugin.c:
+	* sys/v4l2codecs/gstv4l2decoder.c:
+	  bad: Use glib refcounting for internal refcounts
+	  Use gatomicrefcount and g_atomic_ref_count_inc()/dec() for the
+	  refcounts of the m3u8 parser objects, GstAdaptiveDemux timers,
+	  autoconvert internal pads, VA buffer surfaces, vulkan H264 pictures,
+	  Android media GL sync objects, core video pixel buffers, mSDK
+	  allocation responses and the nvencoder and d3d11 deinterlace class
+	  data to get GLib's reference count saturation handling instead of
+	  silently wrapping around.
+	  The VA surface and vulkan picture refcounts start at zero and are
+	  initialised on the first attach instead of incremented.
+	  GstInterSurface and the v4l2codecs request refcounts are not thread
+	  safe and use the non-atomic grefcount and g_ref_count_inc()/dec() API.
+	  Also make the GstM3U8InitFile refcount signed and drop the manual
+	  refcount lower-bound checks that are compiled out in release
+	  builds.
+	  (cherry picked from commit 8811c8815aa1e63d8b27a4cc43bffd27833b5f66)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13016>
+
+2026-11-04 14:27:53 +0200  Sebastian Dröge <sebastian@centricular.com>
+
+	* ext/lcevcencoder/gstlcevcencoder.c:
+	  lcevcencoder: Use atomic refcounting for GstEILContext
+	  The context is shared between encoder instances, so its refcount
+	  needs to be thread-safe.
+	  (cherry picked from commit 813cbe1480b33cd640ff369bcabe2e603b083641)
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13016>
+
+2026-11-09 16:33:57 +0100  Xabier Rodriguez Calvar <calvaris@igalia.com>
+
+	* gst-libs/gst/play/gstplay.c:
+	* tests/check/libs/play.c:
+	  play: solve crash during dispose
+	  We need to make dispose idempotent and defer the dispose if it's issued
+	  from its own thread.
+	  Part-of: <https://gitlab.freedesktop.org/gstreamer/gstreamer/-/merge_requests/13024>
+
 === release 1.28.9 ===
 
 2026-11-06 12:54:37 +0000  Tim-Philipp Müller <tim@centricular.com>
