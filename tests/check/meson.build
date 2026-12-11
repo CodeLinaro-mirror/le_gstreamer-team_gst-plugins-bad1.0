@@ -94,6 +94,7 @@ base_tests = [
   [['elements/wasapi.c'], host_machine.system() != 'windows', ],
   [['elements/wasapi2.c'], host_machine.system() != 'windows', ],
   [['libs/h264parser.c'], false, [gstcodecparsers_dep]],
+  [['libs/h264picture.c'], false, [gstcodecs_dep]],
   [['libs/h265parser.c'], false, [gstcodecparsers_dep]],
   [['libs/h266parser.c'], false, [gstcodecparsers_dep]],
   [['libs/insertbin.c'], false, [gstinsertbin_dep]],
@@ -130,6 +131,7 @@ base_tests = [
   [['libs/d3d11memory.c'], not gstd3d11_dep.found(), [gstd3d11_dep]],
   [['libs/cudamemory.c'], not gstcuda_dep.found(), [gstcuda_dep, gstcuda_stub_dep]],
   [['libs/d3d12device.cpp'], not gstd3d12_dep.found(), [gstd3d12_dep]],
+  [['elements/adaptive_demux_uri.c'], get_option('hls').disabled()],
 ]
 
 # Make sure our headers are C++ clean
