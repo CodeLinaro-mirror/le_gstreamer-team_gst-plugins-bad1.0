@@ -1,3 +1,14 @@
+gst-plugins-bad1.0 (1.28.10-1) unstable; urgency=medium
+
+  [ Charles ]
+  * d/control: make bad-dev pull in libnice-dev and libva-dev (Closes: #1156779)
+  * d/tests: check that every shipped .pc module resolves
+
+  [ Marc Leeman ]
+  * New upstream version 1.28.10
+
+ -- Marc Leeman <marc.leeman@gmail.com>  Fri, 11 Dec 2026 09:21:31 +0100
+
 gst-plugins-bad1.0 (1.28.9-1) unstable; urgency=medium
 
   * New upstream version 1.28.9
