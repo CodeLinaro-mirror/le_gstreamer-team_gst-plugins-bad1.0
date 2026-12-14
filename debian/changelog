@@ -1,3 +1,9 @@
+gst-plugins-bad1.0 (1.28.10-2) unstable; urgency=medium
+
+  * d/: drop the dtsdec plugin (Closes: #1156790)
+
+ -- Marc Leeman <marc.leeman@gmail.com>  Mon, 14 Dec 2026 12:46:10 +0100
+
 gst-plugins-bad1.0 (1.28.10-1) unstable; urgency=medium
 
   [ Charles ]
@@ -6,6 +12,8 @@ gst-plugins-bad1.0 (1.28.10-1) unstable; urgency=medium
 
   [ Marc Leeman ]
   * New upstream version 1.28.10
+  * d/control, d/rules, d/gstreamer1.0-plugins-bad.install: drop the dtsdec
+    plugin and the libdca-dev build-dependency (Closes: #1156790)
 
  -- Marc Leeman <marc.leeman@gmail.com>  Fri, 11 Dec 2026 09:21:31 +0100
 
