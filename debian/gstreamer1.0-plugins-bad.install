@@ -30,6 +30,7 @@ usr/lib/*/gstreamer-1.0/libgstdtls.so
 usr/lib/*/gstreamer-1.0/libgstdvbsubenc.so
 usr/lib/*/gstreamer-1.0/libgstdvbsuboverlay.so
 usr/lib/*/gstreamer-1.0/libgstdvdspu.so
+usr/lib/*/gstreamer-1.0/libgstfaac.so
 usr/lib/*/gstreamer-1.0/libgstfaad.so
 usr/lib/*/gstreamer-1.0/libgstfaceoverlay.so
 usr/lib/*/gstreamer-1.0/libgstfestival.so
