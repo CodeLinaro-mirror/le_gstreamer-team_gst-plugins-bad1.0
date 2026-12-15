@@ -1,3 +1,11 @@
+gst-plugins-bad1.0 (1.28.10-3) unstable; urgency=medium
+
+  [ Charles ]
+  * d/patches: drop unused vmaf meson patch
+  * Enable vulkan again
+
+ -- Marc Leeman <marc.leeman@gmail.com>  Tue, 15 Dec 2026 13:57:34 +0100
+
 gst-plugins-bad1.0 (1.28.10-2) unstable; urgency=medium
 
   * d/: drop the dtsdec plugin (Closes: #1156790)
